@@ -11,6 +11,10 @@ const jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret) {
   throw new Error('JWT_SECRET não configurado. Defina essa variável antes de iniciar a API.');
 }
+// O valor de exemplo antigo é público no repositório: com ele, qualquer um forja um token de admin.
+if (jwtSecret === 'troque-isto-em-producao' || jwtSecret.length < 32) {
+  throw new Error('JWT_SECRET inseguro. Use um valor aleatório com pelo menos 32 caracteres (veja apps/api/.env.example).');
+}
 
 @Module({
   imports: [
