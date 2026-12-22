@@ -10,6 +10,7 @@ import {
   EVENTOS,
   calcularTotais,
   type AbrirComandaDto,
+  type CancelamentoResumo,
   type FecharComandaDto,
   type JwtPayload,
   type LancarItensDto,
@@ -90,7 +91,20 @@ export class ComandasService {
 
   async detalhe(user: JwtPayload, id: string) {
     const c = await this.buscar(user.estabelecimentoId, id);
-    return { ...c, totais: calcularTotais(c.itens, c.taxaServicoPct) };
+    const cancelados = await this.prisma.eventoComanda.findMany({
+      where: { comandaId: id, estabelecimentoId: user.estabelecimentoId, tipo: 'ITEM_CANCELADO' },
+      include: { usuario: { select: { nome: true } } },
+    });
+    // Eventos antigos não têm itemId: o item aparece cancelado, só que sem os detalhes.
+    const porItem = new Map(cancelados.map((e) => {
+      const { itemId, statusAnterior, motivo } = e.dados as { itemId?: string } & Pick<CancelamentoResumo, 'statusAnterior' | 'motivo'>;
+      return [itemId, { usuario: e.usuario.nome, criadoEm: e.criadoEm, statusAnterior, motivo }];
+    }));
+    return {
+      ...c,
+      itens: c.itens.map((i) => ({ ...i, cancelamento: porItem.get(i.id) ?? null })),
+      totais: calcularTotais(c.itens, c.taxaServicoPct),
+    };
   }
 
   async abrir(user: JwtPayload, dto: AbrirComandaDto) {
@@ -293,6 +307,7 @@ export class ComandasService {
       if (item.status === 'CANCELADO') throw new BadRequestException('Item já cancelado');
       await tx.itemComanda.update({ where: { id: itemId }, data: { status: 'CANCELADO' } });
       await this.registrar(tx, user, comandaId, 'ITEM_CANCELADO', {
+        itemId,
         item: item.nomeProduto,
         quantidade: item.quantidade,
         statusAnterior: item.status,
@@ -301,6 +316,33 @@ export class ComandasService {
     });
     this.notificar(user.estabelecimentoId);
     return { ok: true };
+  }
+
+  /** Últimos cancelamentos de item do bar, inclusive de comandas já encerradas. */
+  async cancelamentos(user: JwtPayload): Promise<CancelamentoResumo[]> {
+    const eventos = await this.prisma.eventoComanda.findMany({
+      where: { estabelecimentoId: user.estabelecimentoId, tipo: 'ITEM_CANCELADO' },
+      orderBy: { criadoEm: 'desc' },
+      take: 100,
+      include: {
+        usuario: { select: { nome: true } },
+        comanda: { select: { mesa: { select: { numero: true } } } },
+      },
+    });
+    return eventos.map((e) => {
+      const dados = e.dados as Pick<CancelamentoResumo, 'item' | 'quantidade' | 'statusAnterior' | 'motivo'>;
+      return {
+        id: e.id,
+        comandaId: e.comandaId,
+        mesaNumero: e.comanda.mesa.numero,
+        usuario: e.usuario.nome,
+        criadoEm: e.criadoEm.toISOString(),
+        item: dados.item,
+        quantidade: dados.quantidade,
+        statusAnterior: dados.statusAnterior,
+        motivo: dados.motivo,
+      };
+    });
   }
 
   private async buscarItem(estabelecimentoId: string, id: string) {

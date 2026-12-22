@@ -121,6 +121,56 @@ test('cancelar só aceita comanda sem itens ativos', async () => {
   assert.equal(statusGravado, 'CANCELADA');
 });
 
+test('garçom cancela item entregue e o evento guarda item, etapa e motivo', async () => {
+  let status: string | undefined;
+  let evento: { usuarioId: string; tipo: string; dados: unknown } | undefined;
+  const tx = {
+    $queryRaw: async () => [{ status: 'ABERTA' }],
+    itemComanda: {
+      findUniqueOrThrow: async () => ({ id: 'i1', nomeProduto: 'Suco', quantidade: 2, status: 'ENTREGUE' }),
+      update: async (args: { data: { status: string } }) => { status = args.data.status; },
+    },
+    eventoComanda: { create: async (args: { data: typeof evento }) => { evento = args.data; } },
+  };
+  const service = criarService({
+    itemComanda: { findFirst: async () => ({ comandaId: 'c1' }) },
+    $transaction: async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx),
+  });
+  await service.cancelarItem(garcom, 'i1', 'veio errado');
+
+  assert.equal(status, 'CANCELADO');
+  assert.equal(evento?.tipo, 'ITEM_CANCELADO');
+  assert.equal(evento?.usuarioId, garcom.sub);
+  assert.deepEqual(evento?.dados, {
+    itemId: 'i1', item: 'Suco', quantidade: 2, statusAnterior: 'ENTREGUE', motivo: 'veio errado',
+  });
+});
+
+test('detalhe mantém o item cancelado na lista com quem cancelou, fora do total', async () => {
+  const criadoEm = new Date();
+  const service = criarService({
+    comanda: {
+      findFirst: async () => ({
+        id: 'c1',
+        taxaServicoPct: 0,
+        itens: [{ id: 'i1', ...item('CANCELADO') }, { id: 'i2', ...item() }, { id: 'antigo', ...item('CANCELADO') }],
+      }),
+    },
+    eventoComanda: {
+      findMany: async () => [
+        { criadoEm, usuario: { nome: 'Ana' }, dados: { itemId: 'i1', statusAnterior: 'ENTREGUE', motivo: 'veio errado' } },
+        { criadoEm, usuario: { nome: 'Ana' }, dados: { statusAnterior: 'PENDENTE', motivo: 'evento sem itemId' } },
+      ],
+    },
+  });
+  const { itens, totais } = await service.detalhe(garcom, 'c1');
+
+  assert.deepEqual(itens.map((i) => i.cancelamento), [
+    { usuario: 'Ana', criadoEm, statusAnterior: 'ENTREGUE', motivo: 'veio errado' }, null, null,
+  ]);
+  assert.equal(totais.total, 1000);
+});
+
 test('atualizarStatus respeita o papel do usuário e a ordem das etapas', async (t) => {
   async function executar(papel: JwtPayload['papel'], de: string, para: 'EM_PREPARO' | 'PRONTO' | 'ENTREGUE') {
     let gravado: string | undefined;

@@ -134,6 +134,17 @@ export interface ItemFila extends ItemResumo {
   comandaId: string;
   mesaNumero: number;
 }
+export interface CancelamentoResumo {
+  id: string;
+  comandaId: string;
+  mesaNumero: number;
+  usuario: string;
+  criadoEm: string;
+  item: string;
+  quantidade: number;
+  statusAnterior: StatusItem;
+  motivo: string;
+}
 export interface Totais {
   subtotal: number;
   taxa: number;
@@ -145,6 +156,10 @@ export interface PagamentoResumo {
   valorCentavos: number;
   criadoEm: string;
 }
+export interface ItemComandaDetalhe extends ItemResumo {
+  /** Quem cancelou e por quê; null se o item não foi cancelado. */
+  cancelamento: null | Pick<CancelamentoResumo, 'usuario' | 'criadoEm' | 'statusAnterior' | 'motivo'>;
+}
 export interface ComandaDetalhe {
   id: string;
   status: 'ABERTA' | 'FECHADA' | 'CANCELADA';
@@ -152,7 +167,7 @@ export interface ComandaDetalhe {
   taxaServicoPct: number;
   mesa: { id: string; numero: number };
   garcom: { nome: string };
-  itens: ItemResumo[];
+  itens: ItemComandaDetalhe[];
   pagamentos: PagamentoResumo[];
   totais: Totais;
 }

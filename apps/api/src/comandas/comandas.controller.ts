@@ -83,6 +83,11 @@ export class ItensController {
     return this.service.fila(u, d);
   }
 
+  @Get('cancelamentos') @Roles('ADMIN')
+  cancelamentos(@CurrentUser() u: JwtPayload) {
+    return this.service.cancelamentos(u);
+  }
+
   @Patch(':id/status')
   status(
     @CurrentUser() u: JwtPayload,

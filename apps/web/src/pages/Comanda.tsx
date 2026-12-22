@@ -12,7 +12,7 @@ import {
 import { api } from '../api';
 import { useAuth } from '../auth';
 
-const STATUS_LABEL: Record<string, string> = {
+export const STATUS_LABEL: Record<string, string> = {
   PENDENTE: 'Novo',
   EM_PREPARO: 'Em preparo',
   PRONTO: 'Pronto',
@@ -117,6 +117,13 @@ export default function Comanda() {
                 <button className="ghost" onClick={() => { const motivo = prompt('Motivo do cancelamento?'); if (motivo) cancelar.mutate({ itemId: i.id, motivo }); }}>
                   Cancelar
                 </button>
+              )}
+              {i.cancelamento && (
+                <small className="detalhe-cancelamento">
+                  Cancelado por {i.cancelamento.usuario} às {new Date(i.cancelamento.criadoEm).toLocaleTimeString('pt-BR', { timeStyle: 'short' })}
+                  {' · estava: '}{STATUS_LABEL[i.cancelamento.statusAnterior]}
+                  {' · motivo: '}{i.cancelamento.motivo}
+                </small>
               )}
             </li>
           ))}

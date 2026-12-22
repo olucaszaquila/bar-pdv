@@ -47,6 +47,7 @@ main { padding: 1.5rem; max-width: 1200px; margin: 0 auto; }
 .itens li.cancelado .nome, .itens li.cancelado .preco { text-decoration: line-through; color: var(--muted); }
 .itens .nome { flex: 1; min-width: 120px; } .itens em { color: var(--muted); }
 .itens .qtd { color: var(--muted); min-width: 2.2rem; }
+.detalhe-cancelamento { flex-basis: 100%; color: var(--perigo); }
 .badge { font-size: .75rem; padding: .15rem .55rem; border-radius: 99px; border: 1px solid var(--line); }
 .badge.pendente { color: var(--ocupada); border-color: var(--ocupada); }
 .badge.em_preparo { color: #6fb4ff; border-color: #6fb4ff; }
@@ -89,3 +90,8 @@ aside { background: var(--panel); border: 1px solid var(--line); border-radius: 
 .forms form { display: flex; gap: .5rem; flex-wrap: wrap; } .forms input { flex: 1; min-width: 140px; }
 .cat { margin-bottom: 1.5rem; } .cat .produto { border-bottom: 1px solid var(--line); }
 @media (prefers-reduced-motion: no-preference) { button { transition: border-color .15s; } }
+
+.tabela { overflow-x: auto; }
+.tabela table { width: 100%; border-collapse: collapse; }
+.tabela th, .tabela td { text-align: left; padding: .6rem .75rem .6rem 0; border-bottom: 1px solid var(--line); }
+.tabela th { color: var(--muted); font-size: .85rem; font-weight: 600; }

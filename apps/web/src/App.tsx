@@ -7,6 +7,7 @@ import Mesas from './pages/Mesas';
 import Comanda from './pages/Comanda';
 import Fila from './pages/Fila';
 import Cardapio from './pages/Cardapio';
+import Cancelamentos from './pages/Cancelamentos';
 
 function Layout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
@@ -20,6 +21,7 @@ function Layout({ children }: { children: ReactNode }) {
           {p !== 'COZINHA' && <NavLink to="/">Mesas</NavLink>}
           <NavLink to="/fila">Cozinha e bar</NavLink>
           {p === 'ADMIN' && <NavLink to="/cardapio">Cardápio</NavLink>}
+          {p === 'ADMIN' && <NavLink to="/cancelamentos">Cancelamentos</NavLink>}
         </nav>
         <span className="user">
           {user!.nome} ({p.toLowerCase()})
@@ -49,6 +51,7 @@ export default function App() {
       <Route path="/comandas/:id" element={<Protegido><Comanda /></Protegido>} />
       <Route path="/fila" element={<Protegido><Fila /></Protegido>} />
       <Route path="/cardapio" element={<Protegido><Cardapio /></Protegido>} />
+      <Route path="/cancelamentos" element={<Protegido><Cancelamentos /></Protegido>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
