@@ -26,6 +26,11 @@ export default function Mesas() {
     onError: (e: Error) => alert(e.message),
   });
 
+  function tocar(m: MesaResumo) {
+    if (m.comanda) return nav(`/comandas/${m.comanda.id}`);
+    if (confirm(`Abrir comanda na mesa ${m.numero}?`)) abrir.mutate(m.id);
+  }
+
   return (
     <>
       <div className="linha">
@@ -41,7 +46,7 @@ export default function Mesas() {
           <div key={m.id} className={`mesa ${m.comanda ? 'ocupada' : 'livre'}`}>
             <button
               className="mesa-abrir"
-              onClick={() => (m.comanda ? nav(`/comandas/${m.comanda.id}`) : abrir.mutate(m.id))}
+              onClick={() => tocar(m)}
             >
               <span className="num">{m.numero}</span>
               {m.anotacao && <small className="anotacao">{m.anotacao}</small>}
