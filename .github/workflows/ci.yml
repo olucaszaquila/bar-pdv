@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: bar
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: bar_pdv_teste
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bar -d bar_pdv_teste"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Banco descartável, existe só durante esta execução.
+      DATABASE_URL: postgresql://bar:ci@localhost:5432/bar_pdv_teste
+      # Habilita os testes de concorrência, que são pulados sem esta variável.
+      TEST_DATABASE_URL: postgresql://bar:ci@localhost:5432/bar_pdv_teste
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # A versão do pnpm vem do campo packageManager do package.json.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+
+      - name: Compilar shared
+        run: pnpm --filter @bar/shared build
+
+      - name: Gerar Prisma Client
+        run: pnpm --filter @bar/api prisma:generate
+
+      - name: Compilar API
+        run: pnpm --filter @bar/api build
+
+      - name: Compilar web
+        run: pnpm --filter @bar/web build
+
+      - name: Checar tipos do mobile
+        run: pnpm --filter @bar/mobile exec tsc --noEmit
+
+      - name: Aplicar migrations
+        run: pnpm --filter @bar/api exec prisma migrate deploy
+
+      - name: Conferir se o schema bate com as migrations
+        run: pnpm --filter @bar/api exec prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+
+      - name: Testar API
+        run: pnpm --filter @bar/api test
