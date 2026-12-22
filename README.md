@@ -40,6 +40,8 @@ pnpm dev:web              # http://localhost:5173
 pnpm dev:mobile           # Expo (escaneie o QR com o Expo Go)
 ```
 
+Para abrir o painel web por outro endereço que não `http://localhost:5173` (outro computador da rede ou produção), informe-o em `CORS_ORIGINS` no `apps/api/.env`.
+
 No mobile, copie `apps/mobile/.env.example` para `.env` e troque o IP pelo do seu computador na rede local. Se o Expo reclamar de versões, rode `npx expo install --fix` dentro de `apps/mobile`.
 
 Usuários do seed (senha `123456`): `admin@demo.com`, `garcom@demo.com`, `cozinha@demo.com`, `caixa@demo.com`.

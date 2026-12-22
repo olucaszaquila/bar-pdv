@@ -30,21 +30,32 @@ export interface Usuario {
 }
 
 /* ---------- Schemas de entrada (validados no back, reutilizáveis nos forms) ---------- */
-export const loginSchema = z.object({ email: z.string().email(), senha: z.string().min(1) });
+/** Tetos de entrada: bem acima do uso real e dentro do inteiro de 32 bits do banco. */
+export const LIMITES = {
+  PRECO_CENTAVOS: 10_000_000, // R$ 100 mil por produto
+  PAGAMENTO_CENTAVOS: 100_000_000, // R$ 1 milhão por linha de pagamento
+  ITENS_POR_PEDIDO: 100,
+  PAGAMENTOS_POR_CONTA: 50,
+} as const;
 
-export const categoriaSchema = z.object({ nome: z.string().min(1), ordem: z.number().int().optional() });
+const idSchema = z.string().min(1).max(64);
+const nomeSchema = z.string().trim().min(1).max(100);
+
+export const loginSchema = z.object({ email: z.string().max(254).email(), senha: z.string().min(1).max(200) });
+
+export const categoriaSchema = z.object({ nome: nomeSchema, ordem: z.number().int().min(0).max(10_000).optional() });
 
 export const produtoSchema = z.object({
-  nome: z.string().min(1),
-  categoriaId: z.string().min(1),
-  precoCentavos: z.number().int().positive(),
+  nome: nomeSchema,
+  categoriaId: idSchema,
+  precoCentavos: z.number().int().positive().max(LIMITES.PRECO_CENTAVOS),
   destino: z.enum(DESTINOS),
   ativo: z.boolean().optional(),
 });
 export const produtoUpdateSchema = produtoSchema.partial();
 
 export const abrirComandaSchema = z.object({
-  mesaId: z.string().min(1),
+  mesaId: idSchema,
   nomeCliente: z.string().max(60).optional(),
 });
 
@@ -54,24 +65,26 @@ export const lancarItensSchema = z.object({
   itens: z
     .array(
       z.object({
-        produtoId: z.string().min(1),
+        produtoId: idSchema,
         quantidade: z.number().int().min(1).max(99),
         observacao: z.string().max(200).optional(),
       }),
     )
-    .min(1),
+    .min(1)
+    .max(LIMITES.ITENS_POR_PEDIDO),
 });
 
 export const statusItemSchema = z.object({ status: z.enum(['EM_PREPARO', 'PRONTO', 'ENTREGUE']) });
-export const cancelarItemSchema = z.object({ motivo: z.string().min(3, 'Informe o motivo') });
-export const transferirMesaSchema = z.object({ mesaId: z.string().min(1) });
+export const cancelarItemSchema = z.object({ motivo: z.string().trim().min(3, 'Informe o motivo').max(200) });
+export const transferirMesaSchema = z.object({ mesaId: idSchema });
 
 export const fecharComandaSchema = z.object({
   taxaServicoPct: z.number().int().min(0).max(30).optional(),
   pagamentos: z
-    .array(z.object({ forma: z.enum(FORMAS_PAGAMENTO), valorCentavos: z.number().int().positive() }))
-    .min(1),
-  dinheiroRecebidoCentavos: z.number().int().min(0).optional(),
+    .array(z.object({ forma: z.enum(FORMAS_PAGAMENTO), valorCentavos: z.number().int().positive().max(LIMITES.PAGAMENTO_CENTAVOS) }))
+    .min(1)
+    .max(LIMITES.PAGAMENTOS_POR_CONTA),
+  dinheiroRecebidoCentavos: z.number().int().min(0).max(LIMITES.PAGAMENTO_CENTAVOS).optional(),
 });
 
 export type LoginDto = z.infer<typeof loginSchema>;

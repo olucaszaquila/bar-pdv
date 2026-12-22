@@ -3,12 +3,13 @@ import { OnGatewayConnection, WebSocketGateway, WebSocketServer } from '@nestjs/
 import { JwtService } from '@nestjs/jwt';
 import { Server, Socket } from 'socket.io';
 import type { JwtPayload } from '@bar/shared';
+import { origensPermitidas } from '../common/cors';
 import { PrismaService } from '../prisma/prisma.service';
 
 const INTERVALO_REVALIDACAO_MS = 60_000;
 
 /** Cada estabelecimento tem sua "sala": só recebe eventos do próprio bar. */
-@WebSocketGateway({ cors: { origin: '*' } })
+@WebSocketGateway({ cors: { origin: origensPermitidas() } })
 export class EventosGateway implements OnGatewayConnection, OnModuleInit, OnModuleDestroy {
   @WebSocketServer() server: Server;
   private readonly logger = new Logger(EventosGateway.name);

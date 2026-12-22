@@ -5,13 +5,15 @@
   "scripts": {
     "dev": "nest start --watch",
     "build": "nest build",
-    "test": "tsx --test src/common/auth.spec.ts src/eventos/eventos.gateway.spec.ts src/auth/auth.service.spec.ts src/cardapio/cardapio.service.spec.ts src/mesas/mesas.service.spec.ts src/comandas/comandas.service.spec.ts src/comandas/comandas.concorrencia.spec.ts",
+    "test": "tsx --test src/common/auth.spec.ts src/common/entrada.spec.ts src/eventos/eventos.gateway.spec.ts src/auth/auth.service.spec.ts src/cardapio/cardapio.service.spec.ts src/mesas/mesas.service.spec.ts src/comandas/comandas.service.spec.ts src/comandas/comandas.concorrencia.spec.ts",
     "start": "node dist/main.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "prisma db seed"
   },
-  "prisma": { "seed": "tsx prisma/seed.ts" },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
   "dependencies": {
     "@bar/shared": "workspace:*",
     "@nestjs/common": "^11.2.14",
@@ -24,6 +26,7 @@
     "@prisma/client": "^5.22.0",
     "bcryptjs": "^2.4.3",
     "dotenv": "^16.4.5",
+    "helmet": "^8",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "socket.io": "^4.8.0",
