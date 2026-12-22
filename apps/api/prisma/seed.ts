@@ -6,6 +6,9 @@ const prisma = new PrismaClient();
 type Linha = [string, number, 'BAR' | 'COZINHA'];
 
 async function main() {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('O seed cria usuários demo com senha pública e não pode rodar em produção.');
+  }
   const existente = await prisma.estabelecimento.findFirst();
   if (existente) {
     await prisma.mesa.createMany({

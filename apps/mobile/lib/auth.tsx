@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import * as SecureStore from 'expo-secure-store';
 import type { Usuario } from '@bar/shared';
-import { api, setToken } from './api';
+import { api, setAoPerderSessao, setToken } from './api';
 
 interface AuthCtx {
   user: Usuario | null;
@@ -15,10 +16,12 @@ export const useAuth = () => useContext(Ctx);
 const CHAVE = 'auth';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const qc = useQueryClient();
   const [user, setUser] = useState<Usuario | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    setAoPerderSessao(() => { void logout(); });
     SecureStore.getItemAsync(CHAVE)
       .then((raw) => {
         if (raw) {
@@ -40,6 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(null);
     await SecureStore.deleteItemAsync(CHAVE);
     setUser(null);
+    qc.clear();
   }
   return <Ctx.Provider value={{ user, loading, login, logout }}>{children}</Ctx.Provider>;
 }

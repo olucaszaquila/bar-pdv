@@ -10,6 +10,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { JwtPayload, Papel } from '@bar/shared';
+import { PrismaService } from '../prisma/prisma.service';
 
 export const ROLES_KEY = 'roles';
 /** Papéis permitidos na rota. ADMIN sempre passa. */
@@ -21,17 +22,25 @@ export const CurrentUser = createParamDecorator(
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  constructor(private jwt: JwtService) {}
+  constructor(private jwt: JwtService, private prisma: PrismaService) {}
 
-  canActivate(ctx: ExecutionContext) {
+  async canActivate(ctx: ExecutionContext) {
     const req = ctx.switchToHttp().getRequest();
     const header: string | undefined = req.headers.authorization;
     if (!header?.startsWith('Bearer ')) throw new UnauthorizedException();
+    let payload: JwtPayload;
     try {
-      req.user = this.jwt.verify<JwtPayload>(header.slice(7));
+      payload = this.jwt.verify<JwtPayload>(header.slice(7));
     } catch {
       throw new UnauthorizedException();
     }
+    // Consulta a cada requisição: desativar o usuário ou trocar o papel vale na hora, sem esperar o token expirar.
+    const u = await this.prisma.usuario.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, nome: true, papel: true, estabelecimentoId: true, ativo: true },
+    });
+    if (!u?.ativo) throw new UnauthorizedException();
+    req.user = { sub: u.id, nome: u.nome, papel: u.papel, estabelecimentoId: u.estabelecimentoId } satisfies JwtPayload;
     return true;
   }
 }

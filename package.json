@@ -11,5 +11,12 @@
     "dev:api": "pnpm --filter @bar/api dev",
     "dev:web": "pnpm --filter @bar/web dev",
     "dev:mobile": "pnpm --filter @bar/mobile start"
+  },
+  "pnpm": {
+    "overrides": {
+      "socket.io-adapter>ws": "^8.23.4",
+      "engine.io>ws": "^8.23.4",
+      "engine.io-client>ws": "^8.23.4"
+    }
   }
 }

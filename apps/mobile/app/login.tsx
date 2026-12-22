@@ -5,8 +5,8 @@ import { cores } from '../lib/theme';
 
 export default function Login() {
   const { login } = useAuth();
-  const [email, setEmail] = useState('garcom@demo.com');
-  const [senha, setSenha] = useState('123456');
+  const [email, setEmail] = useState('');
+  const [senha, setSenha] = useState('');
   const [enviando, setEnviando] = useState(false);
 
   async function entrar() {
