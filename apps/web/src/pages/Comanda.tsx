@@ -55,6 +55,11 @@ export default function Comanda() {
     mutationFn: (v: { itemId: string; motivo: string }) => api(`/itens/${v.itemId}/cancelar`, { method: 'POST', body: { motivo: v.motivo } }),
     onSuccess: refresh, onError,
   });
+  const cancelarComanda = useMutation({
+    mutationFn: () => api(`/comandas/${id}/cancelar`, { method: 'POST' }),
+    onSuccess: () => { refresh(); nav('/'); },
+    onError,
+  });
   const fechar = useMutation({
     mutationFn: (v: { taxa: number; pagamentos: LinhaPagamento[]; dinheiroRecebidoCentavos: number }) =>
       api<{ troco: number }>(`/comandas/${id}/fechar`, {
@@ -76,6 +81,7 @@ export default function Comanda() {
   if (!c) return <p>Carregando…</p>;
 
   const aberta = c.status === 'ABERTA';
+  const semItens = c.itens.every((i) => i.status === 'CANCELADO');
   const taxaAtual = taxa ?? c.taxaServicoPct;
   const totais = calcularTotais(c.itens, taxaAtual);
   const linhasPagamento = pagamentos ?? [{ forma: 'PIX' as FormaPagamento, valorCentavos: totais.total }];
@@ -97,7 +103,7 @@ export default function Comanda() {
     <div className="comanda">
       <section>
         <h1>Mesa {c.mesa.numero} {c.nomeCliente && <small>· {c.nomeCliente}</small>}</h1>
-        <p className="muted">Aberta por {c.garcom.nome}{!aberta && ' · conta fechada'}</p>
+        <p className="muted">Aberta por {c.garcom.nome}{c.status === 'FECHADA' && ' · conta fechada'}{c.status === 'CANCELADA' && ' · comanda cancelada'}</p>
 
         <ul className="itens">
           {c.itens.map((i) => (
@@ -138,7 +144,17 @@ export default function Comanda() {
           </div>
         )}
 
-        {aberta && podeFechar && (
+        {aberta && semItens && podeLancar && (
+          <button
+            className="ghost"
+            disabled={cancelarComanda.isPending}
+            onClick={() => { if (confirm('Cancelar a comanda e liberar a mesa?')) cancelarComanda.mutate(); }}
+          >
+            Cancelar comanda
+          </button>
+        )}
+
+        {aberta && !semItens && podeFechar && (
           <div className="fechar">
             <h2>Pagamento</h2>
             {linhasPagamento.map((pagamento, index) => (

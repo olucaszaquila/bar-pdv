@@ -60,6 +60,11 @@ export class ComandasController {
     return this.service.fechar(u, id, dto);
   }
 
+  @Post(':id/cancelar') @Roles('GARCOM', 'CAIXA')
+  cancelar(@CurrentUser() u: JwtPayload, @Param('id') id: string) {
+    return this.service.cancelar(u, id);
+  }
+
   @Get(':id/eventos') @Roles('ADMIN')
   eventos(@CurrentUser() u: JwtPayload, @Param('id') id: string) {
     return this.service.eventosDaComanda(u, id);

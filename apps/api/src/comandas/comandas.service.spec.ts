@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { EVENTOS, type JwtPayload } from '@bar/shared';
 import { ComandasService } from './comandas.service';
 import type { PrismaService } from '../prisma/prisma.service';
@@ -28,66 +29,69 @@ test('abrir rejeita mesa com comanda já aberta', async () => {
   await assert.rejects(service.abrir(garcom, { mesaId: 'm1' }), ConflictException);
 });
 
-test('fechar rejeita comanda sem itens cobraveis e pagamento insuficiente', async (t) => {
-  async function executar(itens: { quantidade: number; precoCentavos: number; status: string }[], valorCentavos: number) {
-    const service = criarService({
-      comanda: { findFirst: async () => ({ status: 'ABERTA', itens, taxaServicoPct: 0 }) },
-    });
-    return service.fechar(garcom, 'c1', { pagamentos: [{ forma: 'PIX', valorCentavos }] });
-  }
+test('abrir converte violação do índice único em conflito', async () => {
+  const erroUnico = new Prisma.PrismaClientKnownRequestError('unique constraint', {
+    code: 'P2002',
+    clientVersion: 'test',
+  });
+  const service = criarService({
+    mesa: { findFirst: async () => ({ id: 'm1', numero: 1 }) },
+    comanda: { findFirst: async () => null },
+    $transaction: async (callback: (tx: unknown) => Promise<unknown>) => callback({
+      comanda: { create: async () => { throw erroUnico; } },
+    }),
+  });
 
-  await t.test('sem itens cobraveis', async () => {
-    await assert.rejects(executar([{ quantidade: 1, precoCentavos: 1000, status: 'CANCELADO' }], 1000), BadRequestException);
-  });
-  await t.test('pagamento menor que o total', async () => {
-    await assert.rejects(executar([{ quantidade: 1, precoCentavos: 1000, status: 'PENDENTE' }], 999), BadRequestException);
-  });
+  await assert.rejects(service.abrir(garcom, { mesaId: 'm1' }), ConflictException);
 });
 
-test('fechar persiste pagamento, fecha comanda e retorna troco', async () => {
-  const chamadas: { pagamentos?: unknown; fechamento?: unknown; evento?: unknown } = {};
+type Item = { quantidade: number; precoCentavos: number; status: string };
+
+/** Transação falsa de uma comanda; registra o que o fechamento gravou. */
+function criarFechamento(itens: Item[], taxaServicoPct = 0, status = 'ABERTA') {
+  const gravado: { pagamentos?: unknown; fechamento?: unknown; evento?: unknown } = {};
   const tx = {
-    pagamento: { createMany: async (args: unknown) => { chamadas.pagamentos = args; } },
-    comanda: { update: async (args: unknown) => { chamadas.fechamento = args; } },
-    eventoComanda: { create: async (args: unknown) => { chamadas.evento = args; } },
+    $queryRaw: async () => [{ status }],
+    comanda: {
+      findUniqueOrThrow: async () => ({ id: 'c1', taxaServicoPct, itens }),
+      updateMany: async (args: unknown) => { gravado.fechamento = args; return { count: 1 }; },
+    },
+    pagamento: { createMany: async (args: unknown) => { gravado.pagamentos = args; } },
+    eventoComanda: { create: async (args: unknown) => { gravado.evento = args; } },
   };
-  const service = criarService({
-    comanda: { findFirst: async () => ({
-      id: 'c1', status: 'ABERTA', taxaServicoPct: 10,
-      itens: [{ quantidade: 1, precoCentavos: 1000, status: 'PENDENTE' }],
-    }) },
-    $transaction: async (callback: (transaction: {
-      pagamento: typeof tx.pagamento;
-      comanda: typeof tx.comanda;
-      eventoComanda: typeof tx.eventoComanda;
-    }) => Promise<void>) => callback(tx),
-  });
+  const service = criarService({ $transaction: async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx) });
+  return { service, gravado };
+}
+const item = (status = 'PENDENTE'): Item => ({ quantidade: 1, precoCentavos: 1000, status });
 
-  const resultado = await service.fechar(garcom, 'c1', {
-    taxaServicoPct: 10,
-    pagamentos: [{ forma: 'PIX', valorCentavos: 1200 }],
-  });
+test('fechar rejeita conta vazia, valor diferente do total e comanda já encerrada', async (t) => {
+  const casos: [string, Item[], number, string, typeof BadRequestException | typeof ConflictException][] = [
+    ['sem itens cobráveis', [item('CANCELADO')], 1000, 'ABERTA', BadRequestException],
+    ['pagamento menor', [item()], 999, 'ABERTA', BadRequestException],
+    ['Pix maior que o total', [item()], 1200, 'ABERTA', BadRequestException],
+    ['comanda já fechada', [item()], 1000, 'FECHADA', ConflictException],
+  ];
+  for (const [nome, itens, valorCentavos, status, erro] of casos) {
+    await t.test(nome, async () => {
+      const { service, gravado } = criarFechamento(itens, 0, status);
+      await assert.rejects(service.fechar(garcom, 'c1', { pagamentos: [{ forma: 'PIX', valorCentavos }] }), erro);
+      assert.deepEqual(gravado, {});
+    });
+  }
+});
 
-  assert.deepEqual(resultado, { total: 1100, pago: 1200, troco: 100 });
-  assert.ok(chamadas.pagamentos);
-  assert.ok(chamadas.fechamento);
-  assert.ok(chamadas.evento);
+test('fechar persiste pagamento, fecha comanda e registra evento', async () => {
+  const { service, gravado } = criarFechamento([item()], 10);
+  const resultado = await service.fechar(garcom, 'c1', { pagamentos: [{ forma: 'PIX', valorCentavos: 1100 }] });
+
+  assert.deepEqual(resultado, { total: 1100, pago: 1100, troco: 0 });
+  assert.ok(gravado.pagamentos);
+  assert.ok(gravado.fechamento);
+  assert.ok(gravado.evento);
 });
 
 test('fechar calcula troco em pagamento dividido com dinheiro', async () => {
-  const tx = {
-    pagamento: { createMany: async () => {} },
-    comanda: { update: async () => {} },
-    eventoComanda: { create: async () => {} },
-  };
-  const service = criarService({
-    comanda: { findFirst: async () => ({
-      id: 'c1', status: 'ABERTA', taxaServicoPct: 0,
-      itens: [{ quantidade: 1, precoCentavos: 1000, status: 'PENDENTE' }],
-    }) },
-    $transaction: async (callback: (transaction: typeof tx) => Promise<void>) => callback(tx),
-  });
-
+  const { service } = criarFechamento([item()]);
   const resultado = await service.fechar(garcom, 'c1', {
     pagamentos: [
       { forma: 'DINHEIRO', valorCentavos: 600 },
@@ -99,38 +103,51 @@ test('fechar calcula troco em pagamento dividido com dinheiro', async () => {
   assert.deepEqual(resultado, { total: 1000, pago: 1000, troco: 400 });
 });
 
-test('fechar rejeita pagamentos divididos que nao somam o total', async () => {
-  const service = criarService({
-    comanda: { findFirst: async () => ({
-      id: 'c1', status: 'ABERTA', taxaServicoPct: 0,
-      itens: [{ quantidade: 1, precoCentavos: 1000, status: 'PENDENTE' }],
-    }) },
-  });
+test('cancelar só aceita comanda sem itens ativos', async () => {
+  let statusGravado: string | undefined;
+  const criar = (ativos: number) => {
+    const tx = {
+      $queryRaw: async () => [{ status: 'ABERTA' }],
+      itemComanda: { count: async () => ativos },
+      comanda: { update: async (args: { data: { status: string } }) => { statusGravado = args.data.status; } },
+      eventoComanda: { create: async () => {} },
+    };
+    return criarService({ $transaction: async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx) });
+  };
 
-  await assert.rejects(service.fechar(garcom, 'c1', {
-    pagamentos: [{ forma: 'PIX', valorCentavos: 999 }],
-    dinheiroRecebidoCentavos: 0,
-  }), BadRequestException);
+  await assert.rejects(criar(1).cancelar(garcom, 'c1'), BadRequestException);
+  assert.equal(statusGravado, undefined);
+  await criar(0).cancelar(garcom, 'c1');
+  assert.equal(statusGravado, 'CANCELADA');
 });
 
-test('atualizarStatus restringe transições conforme o papel do usuário', async (t) => {
-  async function executar(papel: JwtPayload['papel'], status: 'EM_PREPARO' | 'ENTREGUE') {
-    let transacionou = false;
+test('atualizarStatus respeita o papel do usuário e a ordem das etapas', async (t) => {
+  async function executar(papel: JwtPayload['papel'], de: string, para: 'EM_PREPARO' | 'PRONTO' | 'ENTREGUE') {
+    let gravado: string | undefined;
+    const tx = {
+      $queryRaw: async () => [{ status: 'ABERTA' }],
+      itemComanda: {
+        findUniqueOrThrow: async () => ({ id: 'i1', nomeProduto: 'Suco', status: de }),
+        update: async (args: { data: { status: string } }) => { gravado = args.data.status; },
+      },
+      eventoComanda: { create: async () => {} },
+    };
     const service = criarService({
-      itemComanda: { findFirst: async () => ({ id: 'i1', comandaId: 'c1', nomeProduto: 'Suco', status: 'PENDENTE' }) },
-      $transaction: async () => { transacionou = true; },
+      itemComanda: { findFirst: async () => ({ comandaId: 'c1' }) },
+      $transaction: async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx),
     });
-    await service.atualizarStatus({ ...garcom, papel }, 'i1', status);
-    return transacionou;
+    await service.atualizarStatus({ ...garcom, papel }, 'i1', para);
+    return gravado;
   }
 
-  await t.test('garçom não inicia preparo', async () => {
-    await assert.rejects(executar('GARCOM', 'EM_PREPARO'), ForbiddenException);
-  });
-  await t.test('cozinha não marca item como entregue', async () => {
-    await assert.rejects(executar('COZINHA', 'ENTREGUE'), ForbiddenException);
-  });
-  await t.test('cozinha pode iniciar preparo', async () => {
-    assert.equal(await executar('COZINHA', 'EM_PREPARO'), true);
-  });
+  await t.test('garçom não inicia preparo', () =>
+    assert.rejects(executar('GARCOM', 'PENDENTE', 'EM_PREPARO'), ForbiddenException));
+  await t.test('cozinha não marca item como entregue', () =>
+    assert.rejects(executar('COZINHA', 'PRONTO', 'ENTREGUE'), ForbiddenException));
+  await t.test('cozinha pode iniciar preparo', async () =>
+    assert.equal(await executar('COZINHA', 'PENDENTE', 'EM_PREPARO'), 'EM_PREPARO'));
+  await t.test('item entregue não volta para o preparo', () =>
+    assert.rejects(executar('COZINHA', 'ENTREGUE', 'EM_PREPARO'), ConflictException));
+  await t.test('item cancelado não volta para a conta', () =>
+    assert.rejects(executar('COZINHA', 'CANCELADO', 'EM_PREPARO'), BadRequestException));
 });

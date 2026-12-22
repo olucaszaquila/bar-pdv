@@ -134,7 +134,7 @@ export interface PagamentoResumo {
 }
 export interface ComandaDetalhe {
   id: string;
-  status: 'ABERTA' | 'FECHADA';
+  status: 'ABERTA' | 'FECHADA' | 'CANCELADA';
   nomeCliente: string | null;
   taxaServicoPct: number;
   mesa: { id: string; numero: number };

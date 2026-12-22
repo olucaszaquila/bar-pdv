@@ -22,6 +22,7 @@ enum Destino {
 enum ComandaStatus {
   ABERTA
   FECHADA
+  CANCELADA
 }
 
 enum ItemStatus {
@@ -129,6 +130,8 @@ model Comanda {
 
   @@index([estabelecimentoId, status])
   @@index([mesaId, status])
+  // Existe também um índice único parcial (uma comanda ABERTA por mesa), criado em SQL na migration
+  // comandas_concorrencia porque o Prisma 5 não representa índices parciais aqui.
 }
 
 // Guarda snapshot de nome e preço: mudar o cardápio não altera contas antigas.

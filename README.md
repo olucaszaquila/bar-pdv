@@ -49,7 +49,7 @@ Usuários do seed (senha `123456`): `admin@demo.com`, `garcom@demo.com`, `cozinh
 1. Garçom abre a mesa no app e lança itens.
 2. Cada item vai para a fila do seu destino (cozinha ou bar) e aparece na hora na tela `Cozinha e bar`.
 3. Cozinha marca `Iniciar` e `Pronto`; o garçom vê o item pronto e marca `Entregue`.
-4. Caixa fecha a conta (taxa de serviço editável, forma de pagamento).
+4. Caixa fecha a conta (taxa de serviço editável, forma de pagamento). Comanda sem itens a cobrar é cancelada, liberando a mesa.
 5. Toda ação relevante gera um registro em `EventoComanda` (auditoria).
 
 ## Decisões de arquitetura
@@ -60,12 +60,13 @@ Usuários do seed (senha `123456`): `admin@demo.com`, `garcom@demo.com`, `cozinh
 - **Dinheiro em centavos** (inteiros), nunca float.
 - **Tempo real simples**: o servidor emite "algo mudou" para a sala do estabelecimento e os clientes refazem as consultas. Menos código e sem risco de estado divergente.
 - **Validação única**: os schemas Zod do `@bar/shared` validam a API e podem validar formulários no front.
+- **Concorrência de comandas**: índice único parcial impede mais de uma comanda aberta por mesa; lançar, cancelar, transferir, mudar status e fechar travam a linha da comanda (`SELECT ... FOR UPDATE`), então rodam um de cada vez e nenhum item entra em conta já fechada.
 
 ## Limitações conhecidas (próximos passos)
 
 - **Offline no mobile**: hoje o pedido falha com mensagem se a rede cair. Próximo passo: fila local (outbox) com reenvio e chave de idempotência.
-- **Uma comanda aberta por mesa** é checado na aplicação; para blindar contra concorrência, criar índice único parcial (`WHERE status = 'ABERTA'`) em migration SQL.
 - **Impressão de comandas** em impressora térmica (ESC/POS) ainda não existe.
 - **Fiscal (NFC-e/SAT), TEF e Pix integrado** ficam de fora; o sistema é controle interno. Para produção, integrar com um serviço de emissão.
-- Sem testes automatizados, refresh token, recuperação de senha, divisão de conta por pessoa nem cadastro de usuários pela interface.
+- Testes automatizados só na API (`pnpm --filter @bar/api test`). Os de concorrência precisam de um PostgreSQL já migrado e só rodam com `TEST_DATABASE_URL` definida.
+- Sem refresh token, recuperação de senha, divisão de conta por pessoa nem cadastro de usuários pela interface.
 - Relatórios (vendas por período, cancelamentos por garçom) usam os dados que já estão no banco; falta a tela.

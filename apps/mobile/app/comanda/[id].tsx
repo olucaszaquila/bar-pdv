@@ -17,8 +17,20 @@ export default function Comanda() {
     onError: (e: Error) => Alert.alert('Erro', e.message),
   });
 
+  const cancelar = useMutation({
+    mutationFn: () => api(`/comandas/${id}/cancelar`, { method: 'POST' }),
+    onSuccess: () => { qc.invalidateQueries(); router.back(); },
+    onError: (e: Error) => Alert.alert('Erro', e.message),
+  });
+
   if (isLoading || !c) return <ActivityIndicator style={{ flex: 1 }} color={cores.ocupada} />;
   const aberta = c.status === 'ABERTA';
+  const semItens = c.itens.every((i) => i.status === 'CANCELADO');
+  const confirmarCancelamento = () =>
+    Alert.alert('Cancelar comanda?', 'A mesa será liberada.', [
+      { text: 'Voltar', style: 'cancel' },
+      { text: 'Cancelar comanda', style: 'destructive', onPress: () => cancelar.mutate() },
+    ]);
 
   return (
     <View style={{ flex: 1 }}>
@@ -53,6 +65,11 @@ export default function Comanda() {
             <Text style={s.botaoTxt}>Lançar itens</Text>
           </Pressable>
         )}
+        {aberta && semItens && (
+          <Pressable style={s.cancelar} onPress={confirmarCancelamento} disabled={cancelar.isPending}>
+            <Text style={{ color: cores.perigo, fontWeight: '600' }}>Cancelar comanda</Text>
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -66,5 +83,6 @@ const s = StyleSheet.create({
   rodape: { padding: 16, borderTopWidth: 1, borderColor: cores.line, backgroundColor: cores.panel },
   total: { color: cores.text, fontSize: 22, fontWeight: '700' },
   botao: { backgroundColor: cores.ocupada, borderRadius: 10, padding: 16, alignItems: 'center' },
+  cancelar: { padding: 14, alignItems: 'center' },
   botaoTxt: { color: '#201808', fontWeight: '700', fontSize: 16 },
 });
