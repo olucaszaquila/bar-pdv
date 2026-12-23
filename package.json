@@ -1,7 +1,7 @@
 {
   "name": "bar-pdv",
   "private": true,
-  "packageManager": "pnpm@9.12.0",
+  "packageManager": "pnpm@12.30.1",
   "scripts": {
     "setup": "pnpm install && pnpm --filter @bar/shared build && pnpm --filter @bar/api prisma:generate",
     "db:up": "docker compose up -d",
@@ -11,12 +11,5 @@
     "dev:api": "pnpm --filter @bar/api dev",
     "dev:web": "pnpm --filter @bar/web dev",
     "dev:mobile": "pnpm --filter @bar/mobile start"
-  },
-  "pnpm": {
-    "overrides": {
-      "socket.io-adapter>ws": "^8.23.4",
-      "engine.io>ws": "^8.23.4",
-      "engine.io-client>ws": "^8.23.4"
-    }
   }
 }

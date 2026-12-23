@@ -24,7 +24,7 @@ packages/
 
 ## Como rodar
 
-Pré-requisitos: Node 20+, pnpm 9+, Docker.
+Pré-requisitos: Node 20+, pnpm 12, Docker.
 
 Antes da primeira execução, copie `.env.example` para `.env` na raiz e `apps/api/.env.example` para `apps/api/.env`. Preencha `POSTGRES_PASSWORD`, repita a mesma senha em `DATABASE_URL` e gere um `JWT_SECRET` (o comando está nos arquivos de exemplo). A API não inicia com um segredo curto ou com o valor de exemplo antigo.
 
